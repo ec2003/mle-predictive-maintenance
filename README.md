@@ -5,9 +5,8 @@ End-to-end leak-free Machine Learning project predicting next-shift CNC milling 
 ---
 
 ## Key Deliverables
-- **`bai_tap_cuoi_khoa_Nhom01.ipynb`**: Self-contained executed submission Jupyter Notebook (Vietnamese, executed end-to-end on Colab Tesla T4 GPU in `FULL` mode, auto-bootstraps `src/` and verifies 10/10 saved model artifacts).
+- **`bai_tap_cuoi_khoa_Nhom01.ipynb`**: Single unified, self-contained executed submission Jupyter Notebook (Vietnamese, executed end-to-end on Colab Tesla T4 GPU in `FULL` mode). Supports both **Google Colab GPU** (auto `git clone`/`git pull`, `pip install -r requirements-colab.txt`, optional full retraining via `PIPELINE_RUN_MODE = "full"`, unit tests, and `mle_colab_artifacts.zip` download) and **local `Restart & Run All`** (~15–25s in default `"auto"` mode).
 - **`bao_cao_tom_tat.md` & `bao_cao_tom_tat.pdf`**: Executive summary report in Vietnamese (auto-synchronized with `outputs/pipeline_summary.json` and `outputs/tables/`).
-- **`colab_runner.ipynb`**: 4-cell Google Colab launcher (`git clone`/`git pull` $\rightarrow$ full GPU-accelerated training $\rightarrow$ artifact verification $\rightarrow$ `.zip` download).
 - **`src/mle/`**: Modular, leak-free Python package:
   - `data.py` — Dataset loader & `HoldoutVault` blind test-label guard.
   - `eda.py` — CNC mechanical failure regime profiling & visualizations.
@@ -37,7 +36,10 @@ End-to-end leak-free Machine Learning project predicting next-shift CNC milling 
 
 ## 1. Run on Google Colab (Recommended for Full Training, ~76 min on T4 GPU)
 1. Push your local commits to GitHub (`origin`: `https://github.com/ec2003/mle-predictive-maintenance.git`).
-2. Open **`colab_runner.ipynb`** in Google Colab (select **Runtime → T4 GPU**) — or paste the following into a Colab cell:
+2. Open **`bai_tap_cuoi_khoa_Nhom01.ipynb`** directly in Google Colab (select **Runtime → Change runtime type → T4 GPU**).
+   - Keep `PIPELINE_RUN_MODE = "auto"` for fast ~20s review/verification using the committed `FULL`-mode `outputs/`.
+   - Set `PIPELINE_RUN_MODE = "full"` and `PACK_ARTIFACTS_ZIP = True` in Cell 1, then click **Runtime → Run all** to retrain everything from scratch on GPU, verify 10/10 saved artifacts + unit tests, and auto-download `mle_colab_artifacts.zip`.
+   - Alternatively, run the equivalent CLI commands in any Colab cell:
 ```bash
 git clone https://github.com/ec2003/mle-predictive-maintenance.git
 cd mle-predictive-maintenance

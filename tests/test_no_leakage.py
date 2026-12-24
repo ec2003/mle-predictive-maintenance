@@ -623,15 +623,22 @@ class TestZeroDataLeakageAndPortability(unittest.TestCase):
         self.assertEqual(rep["naive_union_noise_flips"], 1)
 
     def test_submission_notebook_executed_cleanly_when_present(self) -> None:
-        """If bai_tap_cuoi_khoa_Nhom01.ipynb exists, verify every code cell executed with zero errors."""
+        """Verify a single unified submission notebook exists (no colab_runner.ipynb) and executed cleanly."""
         import nbformat
+
+        root_nbs = sorted(p.name for p in self.root.glob("*.ipynb"))
+        self.assertNotIn("colab_runner.ipynb", root_nbs, "Duplicate colab_runner.ipynb must remain merged into the single submission notebook.")
 
         nb_path = self.root / "bai_tap_cuoi_khoa_Nhom01.ipynb"
         if not nb_path.exists():
             return
+        self.assertEqual(root_nbs, ["bai_tap_cuoi_khoa_Nhom01.ipynb"])
         nb = nbformat.read(nb_path, as_version=4)
         code_cells = [c for c in nb.cells if c.cell_type == "code"]
-        self.assertGreaterEqual(len(code_cells), 8)
+        self.assertGreaterEqual(len(code_cells), 10)
+        full_code = "\n".join(c.source for c in code_cells)
+        self.assertIn('"google.colab" in sys.modules', full_code)
+        self.assertIn("PIPELINE_RUN_MODE", full_code)
         for idx, cell in enumerate(code_cells):
             self.assertIsNotNone(cell.get("execution_count"), f"Code cell {idx} was not executed!")
             for out in cell.get("outputs", []):

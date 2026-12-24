@@ -191,7 +191,7 @@ def plot_pipeline_architecture(
 
     _card(53.8, 2.2, 45.2, 20.5, "Synchronized Deliverables & Cross-Machine Verification", "OUTPUTS", [
         "• Executive Report (report_generator.py): bao_cao_tom_tat.md synced to pipeline_summary.json",
-        "• Executed Notebook (build_notebook.py): bai_tap_cuoi_khoa_Nhom01.ipynb + colab_runner.ipynb",
+        "• Unified Notebook (build_notebook.py): bai_tap_cuoi_khoa_Nhom01.ipynb (Colab GPU + Local)",
         "• Cross-Machine CLI: --pack / --unpack / --verify (max_abs_prob_diff < 1e-4) / --predict",
         "• Automated Verification: python -m unittest discover -s tests -v (leakage, monotonicity, portability)",
     ], head_col="#334155", body_col="#f1f5f9", edge_col="#94a3b8")

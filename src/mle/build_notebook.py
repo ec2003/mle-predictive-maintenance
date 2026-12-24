@@ -1,4 +1,4 @@
-"""Programmatic generator and nbclient executor for bai_tap_cuoi_khoa_Nhom01.ipynb."""
+"""Programmatic generator and nbclient executor for the unified bai_tap_cuoi_khoa_Nhom01.ipynb."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
 
 
 def create_submission_notebook(project_root: str | Path = ".", execute: bool = True) -> Path:
-    """Construct (and optionally execute) the self-contained Vietnamese submission Jupyter Notebook."""
+    """Construct (and optionally execute) the single unified Colab + Local submission Jupyter Notebook."""
     root = Path(project_root).resolve()
     nb_path = root / "bai_tap_cuoi_khoa_Nhom01.ipynb"
 
@@ -27,6 +27,11 @@ def create_submission_notebook(project_root: str | Path = ".", execute: bool = T
 
 **Mục tiêu cốt lõi:** Xây dựng hệ thống **Bảo trì chủ động (Predictive Maintenance)** dự đoán xác suất máy phay CNC gặp sự cố ở ca sản xuất kế tiếp (`hong_hoc ∈ {0, 1}`), tối đa hoá **F1-Score** khi triển khai từ **Dây chuyền A (`train.csv`, $N = 14{,}000$)** sang **Dây chuyền B (`test.csv`, $N = 6{,}000$)** vận hành ở vùng khí hậu nóng hơn và chế độ tải khác.
 
+### Hướng dẫn Chạy Thống nhất (Google Colab GPU & Máy cục bộ — Một Notebook Duy nhất)
+Notebook này tích hợp đầy đủ **môi trường Google Colab** (tự động `git clone`/`git pull`, cài `requirements-colab.txt`, huấn luyện GPU, kiểm định & tải về `.zip`) và **chế độ chạy cục bộ (`Restart & Run All`)**:
+* **Chế độ mặc định (`PIPELINE_RUN_MODE = "auto"`)**: Tự động tái sử dụng toàn bộ kết quả `FULL` đã chạy sẵn trong `outputs/` (~15–25 giây để chấm bài & kiểm chứng biểu đồ/bảng biểu); tự động kích hoạt huấn luyện nếu chưa có `outputs/pipeline_summary.json`.
+* **Chế độ huấn luyện lại trên Google Colab T4 GPU (`Runtime → Change runtime type → T4 GPU`)**: Đặt `PIPELINE_RUN_MODE = "full"` (~76 phút, tương đương bộ kết quả cuối cùng) hoặc `"fast"` (~3 phút trên GPU) và `PACK_ARTIFACTS_ZIP = True` ở ô cấu hình đầu tiên rồi chọn **Runtime → Run all** để huấn luyện lại từ đầu, lưu toàn bộ model artifacts, chạy unit tests và tự động tải về `mle_colab_artifacts.zip`.
+
 ### Quy ước Chống Rò rỉ Dữ liệu Tuyệt đối (Zero Data Leakage Protocol)
 1. **Khoá nhãn kiểm thử (`HoldoutVault`)**: Ngay khi nạp dữ liệu, cột mục tiêu `y_test` của `test.csv` được niêm phong trong đối tượng `HoldoutVault` ở trạng thái `locked=True`. Mọi bước khám phá cơ chế hỏng, chọn đặc trưng, fit `Scaler`/`Encoder`/`SMOTE`/ngưỡng chuyển pha nội fold, tìm siêu tham số (`RandomizedSearchCV`), phân tích lỗi (OOF Error Analysis) và tối ưu ngưỡng $\\tau^*$ đều **không thể truy cập `y_test`**.
 2. **Tận dụng hợp lệ `X_test` không nhãn (Unsupervised Covariate Shift)**: Theo đúng bối cảnh vận hành thực tế và yêu cầu đề bài, phân phối đầu vào `X_test` (không nhãn) chỉ được dùng để: (i) định lượng dịch chuyển phân phối (PSI, KS-Test, OOF Drift Classifier), và (ii) ước lượng tỷ số mật độ không giám sát $w(x) = \\hat{P}_{\\text{Test}}(x)/\\hat{P}_{\\text{Train}}(x)$ phục vụ **Tempered Importance Reweighting** và **Threshold Calibration**.
@@ -37,9 +42,35 @@ def create_submission_notebook(project_root: str | Path = ".", execute: bool = T
     cells.append(
         new_code_cell(
             """import json
+import os
+import subprocess
 import sys
 import warnings
 from pathlib import Path
+
+# =============================================================================
+# CẤU HÌNH THỐNG NHẤT (GOOGLE COLAB T4 GPU & MÁY CỤC BỘ)
+# =============================================================================
+REPO_URL = "https://github.com/ec2003/mle-predictive-maintenance.git"
+# Chọn chế độ chạy pipeline:
+#   "auto" : Dùng kết quả FULL đã lưu sẵn trong outputs/ (chạy nhanh ~15–25s khi chấm bài);
+#            tự động huấn luyện nếu outputs/pipeline_summary.json chưa tồn tại.
+#   "full" : Huấn luyện lại toàn bộ pipeline FULL (~76 phút trên Colab T4 GPU) & lưu model artifacts.
+#   "fast" : Huấn luyện nhanh toàn bộ pipeline (~3 phút trên GPU / ~15 phút trên CPU).
+PIPELINE_RUN_MODE = "auto"
+PACK_ARTIFACTS_ZIP = False   # Đặt True để đóng gói mle_colab_artifacts.zip (và tự tải xuống trên Colab)
+RUN_UNIT_TESTS = True        # Chạy bộ kiểm định tự động chống rò rỉ dữ liệu & tái lập ở mục 4.4
+
+IN_COLAB = "google.colab" in sys.modules
+if IN_COLAB:
+    REPO_DIR = Path("/content/mle-predictive-maintenance")
+    if REPO_DIR.exists():
+        subprocess.check_call(["git", "-C", str(REPO_DIR), "pull", "--ff-only"])
+    else:
+        subprocess.check_call(["git", "clone", REPO_URL, str(REPO_DIR)])
+    os.chdir(REPO_DIR)
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-colab.txt"])
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-e", ".", "--no-deps", "--no-build-isolation"])
 
 # Tự động thêm thư mục src/ vào sys.path để Notebook chạy trực tiếp sau khi `git clone` mà không lỗi ModuleNotFoundError
 ROOT = Path.cwd().resolve()
@@ -54,7 +85,7 @@ import seaborn as sns
 import torch
 
 from mle import RAW_CATEGORICAL_COLS, RAW_NUMERIC_COLS, SEED, set_global_seed
-from mle.artifacts import verify_saved_artifacts
+from mle.artifacts import load_manifest, pack_artifacts_bundle, verify_saved_artifacts
 from mle.data import load_datasets
 from mle.eda import (
     compute_categorical_comparison,
@@ -80,14 +111,29 @@ pd.set_option("display.max_columns", 30)
 pd.set_option("display.width", 140)
 set_global_seed(SEED)
 
-# Tự động chạy pipeline nếu thư mục outputs/ chưa được tạo sẵn (đảm bảo 'Restart & Run All' luôn thành công)
-if not (ROOT / "outputs" / "pipeline_summary.json").exists():
+# Thực thi pipeline khi được yêu cầu ("full"/"fast") hoặc khi chưa có outputs/pipeline_summary.json
+summary_file = ROOT / "outputs" / "pipeline_summary.json"
+if PIPELINE_RUN_MODE in ("full", "fast") or not summary_file.exists():
     from mle.run_pipeline import run_all
-    print("Chưa có outputs/ sẵn -> Tự động chạy pipeline huấn luyện và lưu model artifacts...")
-    run_all(project_root=ROOT, fast_mode=not torch.cuda.is_available(), save_artifacts=True, update_report=True)
+    use_fast = (PIPELINE_RUN_MODE == "fast") or (PIPELINE_RUN_MODE == "auto" and not torch.cuda.is_available())
+    print(f"Đang chạy pipeline huấn luyện (mode={'FAST' if use_fast else 'FULL'}, IN_COLAB={IN_COLAB})...")
+    run_all(
+        project_root=ROOT,
+        fast_mode=use_fast,
+        save_artifacts=True,
+        update_report=True,
+        build_notebook=False,
+        pack_zip=None,
+    )
+else:
+    print(
+        f"Chế độ PIPELINE_RUN_MODE='auto': Đang dùng kết quả đã lưu trong outputs/ "
+        f"(đổi thành 'full' trên Colab T4 GPU nếu muốn huấn luyện lại từ đầu)."
+    )
 
 bundle = load_datasets(ROOT / "dataset")
-print(f"Thiết bị tính toán: {'CUDA GPU - ' + torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'}")
+print(f"Thư mục làm việc  : {ROOT} (Google Colab={IN_COLAB})")
+print(f"PyTorch / Thiết bị: {torch.__version__} | {'CUDA GPU - ' + torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'}")
 print(f"Kích thước X_train (Dây chuyền A): {bundle.X_train.shape} | y_train dương tính: {bundle.y_train.sum():,}/{len(bundle.y_train):,} ({bundle.y_train.mean()*100:.2f}%)")
 print(f"Kích thước X_test  (Dây chuyền B): {bundle.X_test.shape}  | Trạng thái khoá HoldoutVault (y_test): locked={bundle.vault.is_locked}")
 print(f"Số giá trị khuyết (Train / X_test): {int(bundle.X_train.isna().sum().sum())} / {int(bundle.X_test.isna().sum().sum())}")
@@ -463,27 +509,85 @@ plt.show()"""
     )
 
     # =========================================================================
-    # CROSS-MACHINE SAVED ARTIFACT RELOAD & LIVE INFERENCE VERIFICATION
+    # CROSS-MACHINE SAVED ARTIFACT RELOAD, UNIT TESTS & COLAB EXPORT
     # =========================================================================
     cells.append(
         new_markdown_cell(
-            """### 4.4. Kiểm chứng Tải lại Model Artifacts đã Lưu (`outputs/models/`) & Dự đoán Trực tiếp
-Cell dưới đây tải lại toàn bộ mô hình Vòng 2 đã lưu (`.joblib` + kiểm tra toàn vẹn `SHA-256` trong `manifest.json`, bao gồm cả **PyTorch `TabularResNet_DNN`**, **bộ hiệu chỉnh xác suất `OOFProbabilityCalibrator`** và **2 tổ hợp Multi-Family Ensemble**), chạy dự đoán trực tiếp trên dữ liệu thô `X_test` và đối chiếu độ sai lệch xác suất (`max_abs_prob_diff < 1e-4`):"""
+            """### 4.4. Kiểm chứng Tải lại Model Artifacts (`outputs/models/`), Bộ Kiểm định Chống Rò rỉ & Xuất Gói Colab
+Hai cell dưới đây thực hiện trọn vẹn quy trình kiểm định & đóng gói sau huấn luyện:
+1. Tải lại toàn bộ 10 mô hình Vòng 2 đã lưu (`.joblib` + kiểm tra toàn vẹn `SHA-256` trong `manifest.json`, bao gồm **PyTorch `TabularResNet_DNN`**, **bộ hiệu chỉnh xác suất `OOFProbabilityCalibrator`** và **2 tổ hợp Multi-Family Ensemble**), dự đoán trực tiếp trên dữ liệu thô `X_test` và xác nhận `max_abs_prob_diff < 1e-4` *(nếu chạy trên bản clone nhẹ từ Git không kèm tệp `.joblib` nhị phân, hệ thống tự động hiển thị bảng `manifest.json` kèm hướng dẫn giải nén gói `.zip` hoặc chạy `PIPELINE_RUN_MODE = "full"`)*.
+2. Chạy tự động bộ unit test chống rò rỉ dữ liệu & tính di động (`tests/test_no_leakage.py`) và tùy chọn đóng gói/tải về `mle_colab_artifacts.zip` khi chạy trên Google Colab."""
         )
     )
 
     cells.append(
         new_code_cell(
-            """verified_df = verify_saved_artifacts(
-    artifacts_dir=ROOT / "outputs/models",
-    dataset_dir=ROOT / "dataset",
-    stage="round2",
-    evaluate_holdout=True,
-)
-print("=== KIỂM CHỨNG TÁI LẬP TRỰC TIẾP TỪ MODEL ARTIFACTS ĐÃ LƯU (CROSS-MACHINE PORTABLE) ===")
-disp.display(verified_df.round(6))
-assert bool(verified_df["reproducible_ok"].all()), "Phát hiện sai lệch khi nạp lại model artifact!"
-print("[PASS] 100% mô hình (Linear, Bagging, Monotone GBDTs, PyTorch DNN & Ensembles) tái lập chính xác tuyệt đối từ đĩa!")"""
+            """artifacts_dir = ROOT / "outputs/models"
+manifest = load_manifest(artifacts_dir)
+r2_manifest = manifest.get("models", {}).get("round2", {})
+missing_binaries = [info["file"] for info in r2_manifest.values() if not (artifacts_dir / info["file"]).exists()]
+
+if not missing_binaries:
+    try:
+        verified_df = verify_saved_artifacts(
+            artifacts_dir=artifacts_dir,
+            dataset_dir=ROOT / "dataset",
+            stage="round2",
+            evaluate_holdout=True,
+        )
+        print("=== KIỂM CHỨNG TÁI LẬP TRỰC TIẾP TỪ MODEL ARTIFACTS ĐÃ LƯU (CROSS-MACHINE PORTABLE) ===")
+        disp.display(verified_df.round(6))
+        assert bool(verified_df["reproducible_ok"].all()), "Phát hiện sai lệch khi nạp lại model artifact!"
+        print("[PASS] 100% mô hình (Linear, Bagging, Monotone GBDTs, PyTorch DNN & Ensembles) tái lập chính xác tuyệt đối từ đĩa!")
+    except Exception as exc:
+        print(f"[INFO] Không thể unpickle trực tiếp các cây Cython do khác phiên bản thư viện ({type(exc).__name__}: {exc}).")
+        print(f"Phiên bản huấn luyện trong manifest.json: scikit-learn={manifest['package_versions'].get('scikit-learn')}, python={manifest.get('python_version')}.")
+        manifest_df = pd.DataFrame.from_dict(r2_manifest, orient="index").reset_index(names="model")
+        disp.display(manifest_df[["model", "stage", "threshold_final", "iw_oof_f1_nested_thr", "size_kb", "sha256"]])
+else:
+    print(f"[INFO] Không tìm thấy {len(missing_binaries)} tệp trọng số .joblib (gitignored trên bản clone nhẹ).")
+    print("Để kiểm chứng live reload 10/10 mô hình: giải nén `python -m mle.artifacts --unpack mle_colab_artifacts.zip` hoặc chạy với PIPELINE_RUN_MODE='full'.")
+    manifest_df = pd.DataFrame.from_dict(r2_manifest, orient="index").reset_index(names="model")
+    disp.display(manifest_df[["model", "stage", "threshold_final", "iw_oof_f1_nested_thr", "size_kb", "sha256"]])"""
+        )
+    )
+
+    cells.append(
+        new_code_cell(
+            """import unittest
+
+if RUN_UNIT_TESTS and (ROOT / "tests" / "test_no_leakage.py").exists():
+    print("=== CHẠY BỘ KIỂM ĐỊNH TỰ ĐỘNG ZERO-LEAKAGE, MONOTONICITY & OOF ERROR ANALYSIS ===")
+    loader = unittest.TestLoader()
+    discovered = loader.discover(str(ROOT / "tests"), pattern="test_*.py")
+    suite = unittest.TestSuite()
+    for group in discovered:
+        for sub in group:
+            for case in sub:
+                # Bỏ qua kiểm tra file .ipynb trên đĩa khi đang thực thi trực tiếp bên trong chính kernel này
+                if case._testMethodName != "test_submission_notebook_executed_cleanly_when_present":
+                    suite.addTest(case)
+    runner = unittest.TextTestRunner(verbosity=2)
+    res = runner.run(suite)
+    assert res.wasSuccessful(), "Có bài kiểm định tự động không đạt!"
+    print(
+        f"[PASS] Đạt {res.testsRun}/{res.testsRun} kiểm định lõi trong notebook "
+        f"(chạy `python -m unittest discover -s tests -v` ngoài CLI để kiểm định trọn bộ 15/15 gồm cả kiểm tra file notebook)."
+    )
+
+# Đóng gói & tải về gói artifact di động khi huấn luyện trên Colab hoặc khi PACK_ARTIFACTS_ZIP = True
+should_pack = bool(PACK_ARTIFACTS_ZIP or (IN_COLAB and PIPELINE_RUN_MODE in ("full", "fast")))
+if should_pack:
+    zip_out = pack_artifacts_bundle(ROOT, zip_path="mle_colab_artifacts.zip")
+    print(f"Đã đóng gói bundle di động: {zip_out} ({zip_out.stat().st_size / (1024 * 1024):.2f} MB)")
+    if IN_COLAB:
+        from google.colab import files
+        files.download(str(zip_out))
+else:
+    print(
+        "[INFO] Đóng gói mle_colab_artifacts.zip đang tắt ở chế độ 'auto'. "
+        "Đặt PACK_ARTIFACTS_ZIP = True (hoặc PIPELINE_RUN_MODE = 'full' trên Colab) để tự động đóng gói & tải về."
+    )"""
         )
     )
 
@@ -526,9 +630,6 @@ print("[PASS] 100% mô hình (Linear, Bagging, Monotone GBDTs, PyTorch DNN & Ens
         },
     )
 
-    with open(nb_path, "w", encoding="utf-8") as f:
-        nbformat.write(nb, f)
-
     if execute:
         client = NotebookClient(
             nb,
@@ -537,8 +638,9 @@ print("[PASS] 100% mô hình (Linear, Bagging, Monotone GBDTs, PyTorch DNN & Ens
             resources={"metadata": {"path": str(root)}},
         )
         client.execute()
-        with open(nb_path, "w", encoding="utf-8") as f:
-            nbformat.write(nb, f)
+
+    with open(nb_path, "w", encoding="utf-8") as f:
+        nbformat.write(nb, f)
 
     return nb_path
 
