@@ -1,0 +1,9 @@
+model,family,coarse_family,total_errors,irreducible_bayes_errors,reducible_errors,reducible_fn_active,reducible_fp_outside,near_boundary_fp,normal_fp,reducible_errors_at_05,r1_ambiguous_in_count,r1_ambiguous_out_count,r2_reducible_errors,r2_reducible_fn_active,r2_reducible_fp_outside,r2_ambiguous_total_count,reducible_err_reduction_pct
+XGBoost,Tree (GBDT),GBDT,473,437,36,7,29,24,5,62,174,86,8,4,4,32,77.77777777777779
+CatBoost,Tree (Symmetric GBDT),GBDT,477,437,40,6,34,34,0,36,68,136,8,4,4,20,80.0
+LightGBM,Tree (GBDT),GBDT,474,433,41,17,24,23,1,46,141,79,8,4,4,34,80.48780487804879
+RandomForest,Tree (Bagging),Bagging,476,435,41,18,23,20,3,62,405,180,8,4,4,49,80.48780487804879
+HistGradientBoosting,Tree (HistGBDT),GBDT,510,434,76,9,67,60,7,81,205,100,8,4,4,20,89.47368421052632
+ExtraTrees,Tree (Randomized Bagging),Bagging,511,432,79,18,61,61,0,79,250,711,9,5,4,54,88.60759493670885
+LogisticRegression_Spline,Linear Model,Linear,658,429,229,44,185,178,7,208,338,469,8,4,4,6,96.50655021834062
+TabularResNet_DNN,Deep Neural Network (PyTorch),DNN,771,407,364,103,261,224,37,355,239,647,8,4,4,3,97.8021978021978

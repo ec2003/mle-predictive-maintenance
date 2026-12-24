@@ -1,0 +1,5 @@
+# Lightweight install for Google Colab (reuses Colab's pre-installed CUDA PyTorch, NumPy, Pandas, SciPy, Sklearn, XGBoost, LightGBM)
+catboost>=1.2.0
+imbalanced-learn>=0.12.0
+nbclient>=0.9.0
+nbformat>=5.9.0

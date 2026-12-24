@@ -1,0 +1,38 @@
+[project]
+name = "mle"
+version = "0.2.0"
+description = "CNC Milling Predictive Maintenance under Distribution Shift (Leak-Free Pipeline & Portable Model Artifacts)"
+readme = "README.md"
+authors = [
+    { name = "ec2003", email = "hieu040390@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "catboost>=1.2.0",
+    "imbalanced-learn>=0.12.0",
+    "ipykernel>=6.25.0",
+    "joblib>=1.3.0",
+    "lightgbm>=4.0.0",
+    "matplotlib>=3.7.0",
+    "nbclient>=0.9.0",
+    "nbformat>=5.9.0",
+    "numpy>=1.26.0",
+    "pandas>=2.0.0",
+    "scikit-learn>=1.4.0",
+    "scipy>=1.11.0",
+    "seaborn>=0.13.0",
+    "torch>=2.1.0",
+    "xgboost>=2.0.0",
+]
+
+[project.scripts]
+mle = "mle:main"
+mle-verify = "mle.artifacts:cli_main"
+mle-notebook = "mle.build_notebook:cli_main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

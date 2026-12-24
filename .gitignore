@@ -1,0 +1,16 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info/
+
+# Virtual environments
+.venv/
+.ipynb_checkpoints/
+
+# Large temporary transfer archives and binary model weights (transfer via --pack/--unpack zip or Google Drive)
+*.zip
+outputs/models/**/*.joblib
+outputs/models/*.joblib

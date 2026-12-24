@@ -1,0 +1,11 @@
+feature,nhom,mo_ta,psi,ks_stat,ks_pvalue,muc_do_shift
+nhiet_do_moi_truong,Cảm biến gốc,Nhiệt độ môi trường (K),1.0814969722140049,0.42771428571428566,0.0,Shift mạnh (PSI ≥ 0.25)
+nhiet_do_quy_trinh,Cảm biến gốc,Nhiệt độ quy trình (K),0.551321756394006,0.307,0.0,Shift mạnh (PSI ≥ 0.25)
+toc_do_quay,Cảm biến gốc,Tốc độ quay trục chính (rpm),0.1556623613597341,0.16759523809523813,1.3820962245752202e-103,Shift nhẹ (0.10 ≤ PSI < 0.25)
+momen_xoan,Cảm biến gốc,Mômen xoắn (Nm),0.1195024344119284,0.13861904761904764,7.300560985588353e-71,Shift nhẹ (0.10 ≤ PSI < 0.25)
+do_mon_dao,Cảm biến gốc,Độ mòn dao tích luỹ (phút),0.0013214519666521337,0.00921428571428573,0.8646789942171957,Không shift (PSI < 0.10)
+delta_T,Đặc trưng cơ học,Chênh lệch nhiệt độ ΔT (K),0.31954318193477554,0.22697619047619044,1.2283999752198796e-190,Shift mạnh (PSI ≥ 0.25)
+power_W,Đặc trưng cơ học,Công suất cơ học P (W),0.02308906138197579,0.060761904761904795,6.372916920777696e-14,Không shift (PSI < 0.10)
+overstrain,Đặc trưng cơ học,Ứng suất mỏi - mòn (phút·Nm),0.019374550846802396,0.056738095238095254,3.410926515267343e-12,Không shift (PSI < 0.10)
+loai_san_pham,Phân loại gốc,Hạng chất lượng SP (L/M/H),0.009942932226205488,,7.633381183055599e-10,Không shift (PSI < 0.10)
+ca_lam_viec,Phân loại gốc,Ca làm việc,0.0002907944012605329,,0.5434482208948637,Không shift (PSI < 0.10)
