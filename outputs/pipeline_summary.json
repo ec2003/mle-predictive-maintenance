@@ -43,7 +43,7 @@
   "error_analysis_best_single_r1": "XGBoost",
   "error_analysis_recoverable_pct": 77.78,
   "selected_champion_by_iw_oof": {
-    "name": "LogisticRegression_Spline",
+    "name": "LogisticRegression_CompactPhase",
     "iw_oof_f1_nested_thr": 0.7863923624372767,
     "iw_oof_f1_opt": 0.7863923624372767,
     "test_f1": 0.782608695652174,
@@ -150,7 +150,7 @@
     }
   },
   "r2_best_params": {
-    "LogisticRegression_Spline": {
+    "LogisticRegression_CompactPhase": {
       "clf__class_weight": null,
       "clf__C": 0.5
     },
@@ -222,7 +222,7 @@
       "clf__dropout": 0.25
     },
     "MultiFamily_Simplex_Ensemble": {
-      "LogisticRegression_Spline": 0.1493,
+      "LogisticRegression_CompactPhase": 0.1493,
       "RandomForest": 0.0857,
       "ExtraTrees": 0.0834,
       "XGBoost": 0.0234,
@@ -232,7 +232,7 @@
       "TabularResNet_DNN": 0.4115
     },
     "MultiFamily_LogitStack_Ensemble": {
-      "coef_LogisticRegression_Spline": 0.1688,
+      "coef_LogisticRegression_CompactPhase": 0.1688,
       "coef_RandomForest": 0.1052,
       "coef_ExtraTrees": 0.0815,
       "coef_XGBoost": 0.0716,
@@ -244,7 +244,7 @@
     }
   },
   "r2_calibration_modes": {
-    "LogisticRegression_Spline": "raw",
+    "LogisticRegression_CompactPhase": "raw",
     "RandomForest": "platt",
     "ExtraTrees": "platt_isotonic",
     "XGBoost": "raw",

@@ -48,8 +48,16 @@ def plot_pipeline_architecture(
         accel = summary.get("accelerator", "CPU")
         top_e = summary.get("highest_test_leaderboard_entry", {})
         champ = summary.get("selected_champion_by_iw_oof", {})
-        champ_short = str(champ.get("name", "N/A")).replace("LogisticRegression_Spline", "LogReg_Spline")
-        top_short = str(top_e.get("base_name", "N/A")).replace("LogisticRegression_Spline", "LogReg_Spline")
+        champ_short = (
+            str(champ.get("name", "N/A"))
+            .replace("LogisticRegression_CompactPhase", "LogReg_CompactPhase")
+            .replace("LogisticRegression_Spline", "LogReg_Spline")
+        )
+        top_short = (
+            str(top_e.get("base_name", "N/A"))
+            .replace("LogisticRegression_CompactPhase", "LogReg_CompactPhase")
+            .replace("LogisticRegression_Spline", "LogReg_Spline")
+        )
         badge_txt = (
             f"{mode} RUN ({accel})  |  Bayes ~{bayes_f1:.4f}\n"
             f"Top Test F1: {top_e.get('f1', 0.0):.4f} ({top_short})\n"
@@ -191,7 +199,7 @@ def plot_pipeline_architecture(
 
     _card(53.8, 2.2, 45.2, 20.5, "Synchronized Deliverables & Cross-Machine Verification", "OUTPUTS", [
         "• Executive Report (report_generator.py): bao_cao_tom_tat.md synced to pipeline_summary.json",
-        "• Unified Notebook (build_notebook.py): bai_tap_cuoi_khoa_Nhom01.ipynb (Colab GPU + Local)",
+        "• Unified Notebook (build_notebook.py): bai_tap_cuoi_khoa_Nhom02.ipynb (Colab GPU + Local)",
         "• Cross-Machine CLI: --pack / --unpack / --verify (max_abs_prob_diff < 1e-4) / --predict",
         "• Automated Verification: python -m unittest discover -s tests -v (leakage, monotonicity, portability)",
     ], head_col="#334155", body_col="#f1f5f9", edge_col="#94a3b8")
@@ -297,6 +305,7 @@ def plot_precision_recall_curves_and_leaderboard(
             ax.annotate(f"F1={f_val:.2f}", xy=(0.94, p_grid[valid][-1]), fontsize=7.5, color="gray")
 
     highlight_names = [
+        "LogisticRegression_CompactPhase",
         "LogisticRegression_Spline",
         "RandomForest",
         "XGBoost",
@@ -342,14 +351,23 @@ def plot_precision_recall_curves_and_leaderboard(
 
     # Panel 2: Round-1 (Before Shift, thr=0.5) vs Round-2 (After Shift Adaptation) F1 Comparison
     ax2 = axes[1]
+    r2_for_merge = r2_test_df[["base_name", "f1"]].rename(columns={"f1": "R2_After_Shift_F1"}).copy()
+    r1_for_merge = r1_test_df[["base_name", "f1_at_05", "f1"]].rename(
+        columns={"f1_at_05": "R1_Before_Shift_05_F1", "f1": "R1_Unweighted_OOF_Thr_F1"}
+    ).copy()
+    r1_to_r2_alias = {"LogisticRegression_Spline": "LogisticRegression_CompactPhase"}
+    r2_for_merge["_join_key"] = r2_for_merge["base_name"]
+    r1_for_merge["_join_key"] = r1_for_merge["base_name"].replace(r1_to_r2_alias)
+
     merged = pd.merge(
-        r2_test_df[["base_name", "f1"]].rename(columns={"f1": "R2_After_Shift_F1"}),
-        r1_test_df[["base_name", "f1_at_05", "f1"]].rename(
-            columns={"f1_at_05": "R1_Before_Shift_05_F1", "f1": "R1_Unweighted_OOF_Thr_F1"}
-        ),
-        on="base_name",
+        r2_for_merge,
+        r1_for_merge.drop(columns=["base_name"]),
+        on="_join_key",
         how="left",
     ).sort_values("R2_After_Shift_F1", ascending=True).reset_index(drop=True)
+    merged["display_label"] = merged["base_name"].replace(
+        {"LogisticRegression_CompactPhase": "LogisticRegression\n(Spline → CompactPhase)"}
+    )
 
     y_pos = np.arange(len(merged))
     h = 0.36
@@ -394,7 +412,7 @@ def plot_precision_recall_curves_and_leaderboard(
         )
 
     ax2.set_yticks(y_pos)
-    ax2.set_yticklabels(merged["base_name"])
+    ax2.set_yticklabels(merged["display_label"])
     ax2.set_xlim(0.0, min(1.02, max(merged["R2_After_Shift_F1"].max(), bayes_ceiling_f1 or 0.0) + 0.19))
     ax2.set_xlabel("F1-Score trên Dây chuyền B (Test)")
     ax2.set_title("Bảng xếp hạng F1-Score: Trước vs Sau Xử lý Shift & Tối ưu Vòng 2", fontweight="bold", pad=36)

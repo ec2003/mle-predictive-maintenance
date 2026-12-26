@@ -105,16 +105,23 @@ def generate_summary_report(project_root: str | Path = ".") -> Path:
 
     # Before-vs-After table across all base models (Round 1 @ 0.5 & OOF thr vs Round 2)
     r1_map = r1_test_df.set_index("base_name").to_dict(orient="index")
+    r2_to_r1_alias = {"LogisticRegression_CompactPhase": "LogisticRegression_Spline"}
     bva_lines = []
     for _, r in r2_test_df.iterrows():
         m = r["base_name"]
-        if m in r1_map:
-            r1_05 = r1_map[m]["f1_at_05"]
-            r1_opt = r1_map[m]["f1"]
+        r1_key = m if m in r1_map else r2_to_r1_alias.get(m, m)
+        if r1_key in r1_map:
+            r1_05 = r1_map[r1_key]["f1_at_05"]
+            r1_opt = r1_map[r1_key]["f1"]
             delta_05 = r["f1"] - r1_05
             delta_opt = r["f1"] - r1_opt
+            label = (
+                "`LogisticRegression` *(V1: Spline → V2: CompactPhase)*"
+                if r1_key != m
+                else f"`{m}`"
+            )
             bva_lines.append(
-                f"| `{m}` | {r1_05:.4f} | {r1_opt:.4f} | **{r['f1']:.4f}** | {delta_05:+.4f} | {delta_opt:+.4f} |"
+                f"| {label} | {r1_05:.4f} | {r1_opt:.4f} | **{r['f1']:.4f}** | {delta_05:+.4f} | {delta_opt:+.4f} |"
             )
     bva_md = "\n".join(bva_lines)
 
@@ -131,8 +138,16 @@ def generate_summary_report(project_root: str | Path = ".") -> Path:
     lb_md = "\n".join(lb_lines)
 
     def _abl(model: str, prefix: str) -> float:
-        sub = ablation_test_df[(ablation_test_df["model"] == model) & (ablation_test_df["shift_config"].str.startswith(prefix))]
-        return float(sub["test_f1"].iloc[0]) if len(sub) > 0 else float("nan")
+        candidates = [model]
+        if model == "LogisticRegression (Spline → CompactPhase)":
+            candidates.extend(["LogisticRegression_CompactPhase", "LogisticRegression_Spline"])
+        for cand in candidates:
+            sub = ablation_test_df[
+                (ablation_test_df["model"] == cand) & (ablation_test_df["shift_config"].str.startswith(prefix))
+            ]
+            if len(sub) > 0:
+                return float(sub["test_f1"].iloc[0])
+        return float("nan")
 
     # Build Round-1 OOF Error Analysis Summary Table (strictly leak-free OOF on Train)
     ea_best_m = str(summary.get("error_analysis_best_single_r1", "XGBoost"))
@@ -206,7 +221,7 @@ def generate_summary_report(project_root: str | Path = ".") -> Path:
     report_md = f"""# BÁO CÁO TÓM TẮT CUỐI KHOÁ MACHINE LEARNING
 ## Dự đoán Hỏng hóc Thiết bị Phay CNC dưới Distribution Shift (Dây chuyền A → Dây chuyền B)
 
-**Nhóm thực hiện:** Nhóm 01 &nbsp;|&nbsp; **Chế độ chạy:** `{summary['pipeline_mode']}` ({accelerator}, `{runtime_sec:,.1f}s` ≈ `{runtime_min:.1f} phút`) &nbsp;|&nbsp; **Dữ liệu:** Train Line A ($N = {n_train:,}$) → Test Line B ($N = {n_test:,}$)
+**Nhóm thực hiện:** Nhóm 02 &nbsp;|&nbsp; **Chế độ chạy:** `{summary['pipeline_mode']}` ({accelerator}, `{runtime_sec:,.1f}s` ≈ `{runtime_min:.1f} phút`) &nbsp;|&nbsp; **Dữ liệu:** Train Line A ($N = {n_train:,}$) → Test Line B ($N = {n_test:,}$)
 
 ---
 
@@ -275,12 +290,12 @@ Phân tích lỗi Vòng 1 trên 14,000 dự đoán OOF (đánh giá tại ngư�
 Từ bằng chứng OOF trên, 4 nâng cấp cốt lõi ở Vòng 2 được dẫn xuất trực tiếp:
 
 1. **Tách bạch Causal Shift Pruning & Zero-Signal Noise Pruning + Within-Fold Phase Learner Nâng cấp**: Ở vùng Near-Boundary (tỷ lệ hỏng chỉ `1.63%`, ngang nhiễu nền), các mô hình mượt chịu **nhòe biên hai phía**: bùng nổ cảnh báo giả (`LogisticRegression`: **`{lr_near_fp}` FP**, `TabularResNet_DNN`: **`{dnn_near_fp}` FP**; nhóm cây: **`{tree_near_min}–{tree_near_max}` FP**) đồng thời bỏ sót hỏng thực bên trong 4 vùng nguy hiểm (`LR`: `{lr_act_fn}` FN, `DNN`: `{dnn_act_fn}` FN). Vòng 2 loại bỏ $T_{{\\text{{air}}}}, T_{{\\text{{proc}}}}$ thô để bất biến shift khí hậu (`PSI = 1.08 / 0.55`), tách biệt với việc tỉa bỏ biến nhiễu 0 tín hiệu `ca_lam_viec` (`PSI = 0.0003`, không shift), và học tự động 4 biên chuyển pha nội fold bằng **Alternating 2D Box Coordinate Descent (HDF)** + **Pooled Linear Grade-Offset (`overstrain - β·grade ≥ t₀`, OSF)**.
-2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Pha Gọn (`21` chiều)**: Áp ràng buộc đơn điệu trên toàn bộ các biến biên/cổng pha cho cả 4 họ GBDT độ phân giải cao (`XGBoost max_bin=1024`, `LightGBM max_bin=1023`, `CatBoost border_count=512`, `HistGradientBoosting max_bins=255`), giúp thu hẹp vùng xác suất lửng lơ $p \\in [0.15, 0.65]$ từ `260–886` mẫu xuống còn `3–49` mẫu (giảm `88%–99.7%`). Đồng thời, nén `LogisticRegression_Spline` từ `231` chiều spline+tương tác ở V1 (vốn sẽ phình lên `716` chiều đa cộng tuyến nếu mở rộng thêm phase margins) về **`21` đặc trưng pha gọn (`Compact Phase-Gate`)** cùng `PortablePiecewiseBasisTransformer` thuần NumPy (loại hoàn toàn lỗi pickle SciPy `BSpline`).
+2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Pha Gọn (`21` chiều)**: Áp ràng buộc đơn điệu trên toàn bộ các biến biên/cổng pha cho cả 4 họ GBDT độ phân giải cao (`XGBoost max_bin=1024`, `LightGBM max_bin=1023`, `CatBoost border_count=512`, `HistGradientBoosting max_bins=255`), giúp thu hẹp vùng xác suất lửng lơ $p \\in [0.15, 0.65]$ từ `260–886` mẫu xuống còn `3–49` mẫu (giảm `88%–99.7%`). Đồng thời, thay vì dùng biến đổi Spline như Vòng 1 (`LogisticRegression_Spline`, `231` chiều, vốn sẽ phình lên `716` chiều đa cộng tuyến nếu mở rộng thêm phase margins), Vòng 2 chuyển mô hình tuyến tính sang **`LogisticRegression_CompactPhase`** với đúng **`21` đặc trưng pha gọn (`linear_phase_compact`)**, vừa đạt độ tách sắc tương đương GBDT vừa loại hoàn toàn lỗi pickle SciPy `BSpline`.
 3. **Aligned-Fold `IW-NegBrier` Tuning, Brier-Gated Calibration & Ngưỡng Đồng thuận Bootstrap-LCB + Lipton–Elkan**: Tuning V1 theo `average_precision` không trọng số gây lệch hiệu chỉnh (`ECE 10-bin` lên tới `{max_ece_r1:.4f}`, `IW-Brier = {min_brier_iw_r1:.4f}–{max_brier_iw_r1:.4f}`) và kéo ngưỡng IW-OOF lệch sâu xuống `{min_thr_r1:.4f}`. Vòng 2 chuyển `RandomizedSearchCV` sang `IW-NegBrier`, dùng cùng một phân hoạch outer 5-fold duy nhất cho hiệu chỉnh xác suất có cổng Brier, và kết hợp đồng thuận 50/50 giữa **Bootstrap-LCB Plateau IW-OOF** (`LCB = mean - 0.5·std`, `plateau_tol = 1.5e-3`) và **Lipton–Elkan Plug-in Expected F1**, đưa ngưỡng quyết định về dải **`[{thr_min:.3f}, {thr_max:.3f}]`** (sát $\\tau^* = \\text{{F1}}^*/2 \\approx {bayes['theoretical_bayes_threshold']:.3f}$; đặc biệt cứu `TabularResNet_DNN` khi `thr_iw_oof = {dnn_r2_iw_thr:.4f}` bị kéo về `{dnn_r2_fin_thr:.3f}` nhờ plug-in `{dnn_r2_plug_thr:.4f}`).
 4. **Đa dạng họ mô hình thực chất trên Lỗi Biên Có Thể Giảm (`{ea_cf_rec}/{ea_red_err} = {ea_cf_pct:.1f}%` lỗi biên của `{ea_best_m}` được cứu bởi các họ phi-GBDT)**: Trong `{ea_tot_err}` lỗi OOF của `{ea_best_m}`, `{ea_irred_err}` (`{ea_irred_err/max(ea_tot_err,1)*100:.1f}%`) là lỗi sàn Bayes bất khả kháng và chỉ `{ea_red_err}` (`{ea_red_err/max(ea_tot_err,1)*100:.1f}%`) là lỗi biên có thể giảm — trên tập lỗi biên thực chất này (loại bỏ hoàn toàn các lần đoán ngẫu nhiên trên nhiễu sàn Bayes), các họ phi-GBDT cứu đúng **`{ea_cf_rec}/{ea_red_err}` (`{ea_cf_pct:.1f}%`)** và cả 7 mô hình khác cứu **`{ea_all_rec}/{ea_red_err}` (`{ea_all_pct:.1f}%`)**. Do đó Vòng 2 xây dựng `MultiFamily_Simplex_Ensemble` (tối ưu chuẩn **IW-LogLoss + IW-Brier** kèm điều chuẩn phân tán nhẹ $L_2 = 1.5 \\times 10^{{-3}}$ — trọng số phân bổ cân bằng trên cả 4 họ: {simplex_weights_str}) và `MultiFamily_LogitStack_Ensemble` trên cùng phân hoạch Aligned Nested 5-Fold OOF.
 
 #### 5.2. So sánh Hiệu năng Trước vs. Sau Xử lý Shift trên Dây chuyền B (`test.csv`)
-*(Ablation kiểm soát tái sử dụng đúng artifact Vòng 1 và Vòng 2: `LogisticRegression_Spline` tăng từ `{_abl('LogisticRegression_Spline','0.'):.4f}` → **`{_abl('LogisticRegression_Spline','4.'):.4f}`**; `TabularResNet_DNN` tăng từ `{_abl('TabularResNet_DNN','0.'):.4f}` → **`{_abl('TabularResNet_DNN','4.'):.4f}`**; `XGBoost` tăng từ `{_abl('XGBoost','0.'):.4f}` → **`{_abl('XGBoost','4.'):.4f}`**.)*
+*(Ablation kiểm soát tái sử dụng đúng artifact Vòng 1 và Vòng 2: `LogisticRegression` (V1: Spline → V2: CompactPhase) tăng từ `{_abl('LogisticRegression (Spline → CompactPhase)','0.'):.4f}` → **`{_abl('LogisticRegression (Spline → CompactPhase)','4.'):.4f}`**; `TabularResNet_DNN` tăng từ `{_abl('TabularResNet_DNN','0.'):.4f}` → **`{_abl('TabularResNet_DNN','4.'):.4f}`**; `XGBoost` tăng từ `{_abl('XGBoost','0.'):.4f}` → **`{_abl('XGBoost','4.'):.4f}`**.)*
 
 | Mô hình | Vòng 1 (Trước Shift, $\\tau=0.5$) | Vòng 1 (Trước Shift, OOF $\\tau$) | **Vòng 2 (Sau xử lý Shift)** | $\\Delta$ vs V1 ($\\tau=0.5$) | $\\Delta$ vs V1 (OOF $\\tau$) |
 | :--- | :---: | :---: | :---: | :---: | :---: |

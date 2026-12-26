@@ -462,6 +462,10 @@ class TestZeroDataLeakageAndPortability(unittest.TestCase):
         self.assertIn(champ_f1_str, report_txt)
         self.assertIn(bayes_str, report_txt)
         self.assertIn("06_error_analysis_dashboard.png", report_txt)
+        # Ensure Round-2 linear model is named LogisticRegression_CompactPhase (never stale Spline in R2 leaderboard)
+        self.assertIn("LogisticRegression_CompactPhase", set(lb_df["base_name"]))
+        self.assertNotIn("LogisticRegression_Spline", set(lb_df["base_name"]))
+        self.assertEqual(champ_name, "LogisticRegression_CompactPhase")
         # Ensure zero stale/debunked OOF Error Analysis claims remain in the report
         self.assertNotIn("450 chiều", report_txt)
         self.assertNotIn("3e-4", report_txt)
@@ -629,10 +633,10 @@ class TestZeroDataLeakageAndPortability(unittest.TestCase):
         root_nbs = sorted(p.name for p in self.root.glob("*.ipynb"))
         self.assertNotIn("colab_runner.ipynb", root_nbs, "Duplicate colab_runner.ipynb must remain merged into the single submission notebook.")
 
-        nb_path = self.root / "bai_tap_cuoi_khoa_Nhom01.ipynb"
+        nb_path = self.root / "bai_tap_cuoi_khoa_Nhom02.ipynb"
         if not nb_path.exists():
             return
-        self.assertEqual(root_nbs, ["bai_tap_cuoi_khoa_Nhom01.ipynb"])
+        self.assertEqual(root_nbs, ["bai_tap_cuoi_khoa_Nhom02.ipynb"])
         nb = nbformat.read(nb_path, as_version=4)
         code_cells = [c for c in nb.cells if c.cell_type == "code"]
         self.assertGreaterEqual(len(code_cells), 10)

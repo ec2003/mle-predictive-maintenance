@@ -1,7 +1,7 @@
 # BÁO CÁO TÓM TẮT CUỐI KHOÁ MACHINE LEARNING
 ## Dự đoán Hỏng hóc Thiết bị Phay CNC dưới Distribution Shift (Dây chuyền A → Dây chuyền B)
 
-**Nhóm thực hiện:** Nhóm 01 &nbsp;|&nbsp; **Chế độ chạy:** `FULL` (CUDA (Tesla T4), `4,587.5s` ≈ `76.5 phút`) &nbsp;|&nbsp; **Dữ liệu:** Train Line A ($N = 14,000$) → Test Line B ($N = 6,000$)
+**Nhóm thực hiện:** Nhóm 02 &nbsp;|&nbsp; **Chế độ chạy:** `FULL` (CUDA (Tesla T4), `4,587.5s` ≈ `76.5 phút`) &nbsp;|&nbsp; **Dữ liệu:** Train Line A ($N = 14,000$) → Test Line B ($N = 6,000$)
 
 ---
 
@@ -86,17 +86,17 @@ Phân tích lỗi Vòng 1 trên 14,000 dự đoán OOF (đánh giá tại ngư�
 Từ bằng chứng OOF trên, 4 nâng cấp cốt lõi ở Vòng 2 được dẫn xuất trực tiếp:
 
 1. **Tách bạch Causal Shift Pruning & Zero-Signal Noise Pruning + Within-Fold Phase Learner Nâng cấp**: Ở vùng Near-Boundary (tỷ lệ hỏng chỉ `1.63%`, ngang nhiễu nền), các mô hình mượt chịu **nhòe biên hai phía**: bùng nổ cảnh báo giả (`LogisticRegression`: **`178` FP**, `TabularResNet_DNN`: **`224` FP**; nhóm cây: **`20–61` FP**) đồng thời bỏ sót hỏng thực bên trong 4 vùng nguy hiểm (`LR`: `44` FN, `DNN`: `103` FN). Vòng 2 loại bỏ $T_{\text{air}}, T_{\text{proc}}$ thô để bất biến shift khí hậu (`PSI = 1.08 / 0.55`), tách biệt với việc tỉa bỏ biến nhiễu 0 tín hiệu `ca_lam_viec` (`PSI = 0.0003`, không shift), và học tự động 4 biên chuyển pha nội fold bằng **Alternating 2D Box Coordinate Descent (HDF)** + **Pooled Linear Grade-Offset (`overstrain - β·grade ≥ t₀`, OSF)**.
-2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Pha Gọn (`21` chiều)**: Áp ràng buộc đơn điệu trên toàn bộ các biến biên/cổng pha cho cả 4 họ GBDT độ phân giải cao (`XGBoost max_bin=1024`, `LightGBM max_bin=1023`, `CatBoost border_count=512`, `HistGradientBoosting max_bins=255`), giúp thu hẹp vùng xác suất lửng lơ $p \in [0.15, 0.65]$ từ `260–886` mẫu xuống còn `3–49` mẫu (giảm `88%–99.7%`). Đồng thời, nén `LogisticRegression_Spline` từ `231` chiều spline+tương tác ở V1 (vốn sẽ phình lên `716` chiều đa cộng tuyến nếu mở rộng thêm phase margins) về **`21` đặc trưng pha gọn (`Compact Phase-Gate`)** cùng `PortablePiecewiseBasisTransformer` thuần NumPy (loại hoàn toàn lỗi pickle SciPy `BSpline`).
+2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Pha Gọn (`21` chiều)**: Áp ràng buộc đơn điệu trên toàn bộ các biến biên/cổng pha cho cả 4 họ GBDT độ phân giải cao (`XGBoost max_bin=1024`, `LightGBM max_bin=1023`, `CatBoost border_count=512`, `HistGradientBoosting max_bins=255`), giúp thu hẹp vùng xác suất lửng lơ $p \in [0.15, 0.65]$ từ `260–886` mẫu xuống còn `3–49` mẫu (giảm `88%–99.7%`). Đồng thời, thay vì dùng biến đổi Spline như Vòng 1 (`LogisticRegression_Spline`, `231` chiều, vốn sẽ phình lên `716` chiều đa cộng tuyến nếu mở rộng thêm phase margins), Vòng 2 chuyển mô hình tuyến tính sang **`LogisticRegression_CompactPhase`** với đúng **`21` đặc trưng pha gọn (`linear_phase_compact`)**, vừa đạt độ tách sắc tương đương GBDT vừa loại hoàn toàn lỗi pickle SciPy `BSpline`.
 3. **Aligned-Fold `IW-NegBrier` Tuning, Brier-Gated Calibration & Ngưỡng Đồng thuận Bootstrap-LCB + Lipton–Elkan**: Tuning V1 theo `average_precision` không trọng số gây lệch hiệu chỉnh (`ECE 10-bin` lên tới `0.0372`, `IW-Brier = 0.0321–0.0469`) và kéo ngưỡng IW-OOF lệch sâu xuống `0.2225`. Vòng 2 chuyển `RandomizedSearchCV` sang `IW-NegBrier`, dùng cùng một phân hoạch outer 5-fold duy nhất cho hiệu chỉnh xác suất có cổng Brier, và kết hợp đồng thuận 50/50 giữa **Bootstrap-LCB Plateau IW-OOF** (`LCB = mean - 0.5·std`, `plateau_tol = 1.5e-3`) và **Lipton–Elkan Plug-in Expected F1**, đưa ngưỡng quyết định về dải **`[0.294, 0.524]`** (sát $\tau^* = \text{F1}^*/2 \approx 0.426$; đặc biệt cứu `TabularResNet_DNN` khi `thr_iw_oof = 0.6875` bị kéo về `0.524` nhờ plug-in `0.3605`).
-4. **Đa dạng họ mô hình thực chất trên Lỗi Biên Có Thể Giảm (`28/36 = 77.8%` lỗi biên của `XGBoost` được cứu bởi các họ phi-GBDT)**: Trong `473` lỗi OOF của `XGBoost`, `437` (`92.4%`) là lỗi sàn Bayes bất khả kháng và chỉ `36` (`7.6%`) là lỗi biên có thể giảm — trên tập lỗi biên thực chất này (loại bỏ hoàn toàn các lần đoán ngẫu nhiên trên nhiễu sàn Bayes), các họ phi-GBDT cứu đúng **`28/36` (`77.8%`)** và cả 7 mô hình khác cứu **`31/36` (`86.1%`)**. Do đó Vòng 2 xây dựng `MultiFamily_Simplex_Ensemble` (tối ưu chuẩn **IW-LogLoss + IW-Brier** kèm điều chuẩn phân tán nhẹ $L_2 = 1.5 \times 10^{-3}$ — trọng số phân bổ cân bằng trên cả 4 họ: `TabularResNet_DNN` (41.1%), `CatBoost` (20.7%), `LogisticRegression_Spline` (14.9%), `RandomForest` (8.6%), `ExtraTrees` (8.3%), `XGBoost` (2.3%), `HistGradientBoosting` (2.2%), `LightGBM` (1.8%)) và `MultiFamily_LogitStack_Ensemble` trên cùng phân hoạch Aligned Nested 5-Fold OOF.
+4. **Đa dạng họ mô hình thực chất trên Lỗi Biên Có Thể Giảm (`28/36 = 77.8%` lỗi biên của `XGBoost` được cứu bởi các họ phi-GBDT)**: Trong `473` lỗi OOF của `XGBoost`, `437` (`92.4%`) là lỗi sàn Bayes bất khả kháng và chỉ `36` (`7.6%`) là lỗi biên có thể giảm — trên tập lỗi biên thực chất này (loại bỏ hoàn toàn các lần đoán ngẫu nhiên trên nhiễu sàn Bayes), các họ phi-GBDT cứu đúng **`28/36` (`77.8%`)** và cả 7 mô hình khác cứu **`31/36` (`86.1%`)**. Do đó Vòng 2 xây dựng `MultiFamily_Simplex_Ensemble` (tối ưu chuẩn **IW-LogLoss + IW-Brier** kèm điều chuẩn phân tán nhẹ $L_2 = 1.5 \times 10^{-3}$ — trọng số phân bổ cân bằng trên cả 4 họ: `TabularResNet_DNN` (41.1%), `CatBoost` (20.7%), `LogisticRegression_CompactPhase` (14.9%), `RandomForest` (8.6%), `ExtraTrees` (8.3%), `XGBoost` (2.3%), `HistGradientBoosting` (2.2%), `LightGBM` (1.8%)) và `MultiFamily_LogitStack_Ensemble` trên cùng phân hoạch Aligned Nested 5-Fold OOF.
 
 #### 5.2. So sánh Hiệu năng Trước vs. Sau Xử lý Shift trên Dây chuyền B (`test.csv`)
-*(Ablation kiểm soát tái sử dụng đúng artifact Vòng 1 và Vòng 2: `LogisticRegression_Spline` tăng từ `0.6683` → **`0.7826`**; `TabularResNet_DNN` tăng từ `0.6622` → **`0.7826`**; `XGBoost` tăng từ `0.7457` → **`0.7826`**.)*
+*(Ablation kiểm soát tái sử dụng đúng artifact Vòng 1 và Vòng 2: `LogisticRegression` (V1: Spline → V2: CompactPhase) tăng từ `0.6683` → **`0.7826`**; `TabularResNet_DNN` tăng từ `0.6622` → **`0.7826`**; `XGBoost` tăng từ `0.7457` → **`0.7826`**.)*
 
 | Mô hình | Vòng 1 (Trước Shift, $\tau=0.5$) | Vòng 1 (Trước Shift, OOF $\tau$) | **Vòng 2 (Sau xử lý Shift)** | $\Delta$ vs V1 ($\tau=0.5$) | $\Delta$ vs V1 (OOF $\tau$) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `ExtraTrees` | 0.7569 | 0.7554 | **0.7839** | +0.0270 | +0.0285 |
-| `LogisticRegression_Spline` | 0.6683 | 0.7108 | **0.7826** | +0.1143 | +0.0718 |
+| `LogisticRegression` *(V1: Spline → V2: CompactPhase)* | 0.6683 | 0.7108 | **0.7826** | +0.1143 | +0.0718 |
 | `RandomForest` | 0.7581 | 0.7645 | **0.7826** | +0.0245 | +0.0181 |
 | `XGBoost` | 0.7457 | 0.7756 | **0.7826** | +0.0369 | +0.0070 |
 | `LightGBM` | 0.7617 | 0.7692 | **0.7826** | +0.0209 | +0.0134 |
@@ -108,7 +108,7 @@ Từ bằng chứng OOF trên, 4 nâng cấp cốt lõi ở Vòng 2 được d�
 | Hạng | Mô hình (Vòng 2 - Đã xử lý Shift) | Họ Thuật toán | Nested IW-OOF F1 | **Test F1 (Line B)** | Test AUC-PR | Test AUC-ROC | Precision | Recall | Ngưỡng $\tau^*$ |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1** | **`ExtraTrees`** | Tree (Randomized Bagging) | 0.7824 | **0.7839** | 0.6747 | 0.8752 | 0.8131 | 0.7568 | 0.2943 |
-| **2** | **`LogisticRegression_Spline`** *(Được chọn bởi Nested IW-OOF)* | Linear Model | 0.7864 | **0.7826** | 0.6715 | 0.8776 | 0.8126 | 0.7547 | 0.3550 |
+| **2** | **`LogisticRegression_CompactPhase`** *(Được chọn bởi Nested IW-OOF)* | Linear Model | 0.7864 | **0.7826** | 0.6715 | 0.8776 | 0.8126 | 0.7547 | 0.3550 |
 | **3** | **`RandomForest`** | Tree (Bagging) | 0.7864 | **0.7826** | 0.6846 | 0.8715 | 0.8126 | 0.7547 | 0.3077 |
 | **4** | **`XGBoost`** | Tree (GBDT) | 0.7821 | **0.7826** | 0.6851 | 0.8735 | 0.8126 | 0.7547 | 0.3090 |
 | **5** | **`LightGBM`** | Tree (GBDT) | 0.7864 | **0.7826** | 0.6868 | 0.8744 | 0.8126 | 0.7547 | 0.2940 |
@@ -123,7 +123,7 @@ Từ bằng chứng OOF trên, 4 nâng cấp cốt lõi ở Vòng 2 được d�
 > **Phân tích Trần Bayes Lý thuyết & Độ hội tụ Đa họ Mô hình (Ước lượng Không Rò rỉ từ Train chiếu lên `X_test`)**:
 >
 > * Từ xác suất hỏng điều kiện trên tập Train (nhiễu nền ngoài biên `1.96%`, vùng 1 cơ chế `80.3%`, vùng giao đa cơ chế `89.2%`) chiếu lên phân phối đầu vào không nhãn `X_test` (`7.38%` mẫu nằm trong vùng cơ chế hoạt động), công thức kỳ vọng Lipton–Elkan cho **trần Bayes kỳ vọng trên Dây chuyền B là `~0.7862`** tại ngưỡng lý thuyết `τ ≈ 0.426`.
-> * Mô hình được chọn hoàn toàn không rò rỉ bởi Aligned Nested IW-OOF (`LogisticRegression_Spline`) đạt **`Test F1 = 0.7826`** (cũng dẫn đầu `Test AUC-ROC = 0.8776`), trong khi mô hình cao nhất bảng xếp hạng F1 là `ExtraTrees` (**`Test F1 = 0.7839`**, `TP=361, FP=83, FN=116`), và dẫn đầu `Test AUC-PR` là `LightGBM` (**`0.6868`**).
+> * Mô hình được chọn hoàn toàn không rò rỉ bởi Aligned Nested IW-OOF (`LogisticRegression_CompactPhase`) đạt **`Test F1 = 0.7826`** (cũng dẫn đầu `Test AUC-ROC = 0.8776`), trong khi mô hình cao nhất bảng xếp hạng F1 là `ExtraTrees` (**`Test F1 = 0.7839`**, `TP=361, FP=83, FN=116`), và dẫn đầu `Test AUC-PR` là `LightGBM` (**`0.6868`**).
 > * Việc cả 10 mô hình Vòng 2 thuộc 4 họ thuật toán khác nhau (Linear, Bagging, Monotone GBDT, PyTorch ResNet & Multi-Family Ensembles) cùng hội tụ chặt quanh mức **`0.7826–0.7839`** (chỉ chênh nhau `0–1` mẫu sát biên trên tổng số `6,000` ca) là bằng chứng thực nghiệm rõ ràng rằng hệ thống đã chạm sát giới hạn Bayes lý thuyết của dữ liệu!
 
 ---

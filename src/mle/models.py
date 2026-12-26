@@ -282,6 +282,7 @@ def get_model_specs(fast_mode: bool = False) -> list[dict[str, Any]]:
     return [
         {
             "name": "LogisticRegression_Spline",
+            "r2_name": "LogisticRegression_CompactPhase",
             "family_group": "Linear Model",
             "preproc_family": "linear_spline",
             "n_iter": 3 if fast_mode else 10,

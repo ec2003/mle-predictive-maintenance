@@ -223,10 +223,12 @@ def predict_with_artifact(
                 f"Ensemble artifact '{artifact.name}' requires `base_artifacts` dict for live inference."
             )
         base_probs_map: dict[str, np.ndarray] = {}
+        legacy_aliases = {"LogisticRegression_Spline": "LogisticRegression_CompactPhase"}
         for m_name in artifact.ensemble_meta.model_names:
-            if m_name not in base_artifacts:
+            resolved = m_name if m_name in base_artifacts else legacy_aliases.get(m_name, m_name)
+            if resolved not in base_artifacts:
                 raise KeyError(f"Missing required base artifact '{m_name}' for ensemble '{artifact.name}'.")
-            base_probs_map[m_name] = predict_with_artifact(base_artifacts[m_name], X_clean, return_binary=False)
+            base_probs_map[m_name] = predict_with_artifact(base_artifacts[resolved], X_clean, return_binary=False)
         probs = artifact.ensemble_meta.predict_from_base_probs(base_probs_map)
     else:
         if not artifact.fold_pipelines:
@@ -303,7 +305,7 @@ def pack_artifacts_bundle(
     if outputs_dir.exists():
         targets.extend(p for p in outputs_dir.rglob("*") if p.is_file())
     if include_notebook_and_report:
-        for fname in ["bai_tap_cuoi_khoa_Nhom01.ipynb", "bao_cao_tom_tat.md"]:
+        for fname in ["bai_tap_cuoi_khoa_Nhom02.ipynb", "bao_cao_tom_tat.md"]:
             fp = root / fname
             if fp.exists():
                 targets.append(fp)

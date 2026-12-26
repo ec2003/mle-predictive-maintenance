@@ -243,6 +243,8 @@ def run_oof_error_analysis(
     irreducible_floor_count = int(np.sum(irreducible_active_fp_mask) + np.sum(irreducible_outside_fn_mask))
 
     r2_map: dict[str, TunedModelArtifact] = {a.name: a for a in r2_artifacts} if r2_artifacts else {}
+    if "LogisticRegression_CompactPhase" in r2_map and "LogisticRegression_Spline" not in r2_map:
+        r2_map["LogisticRegression_Spline"] = r2_map["LogisticRegression_CompactPhase"]
 
     regime_rows: list[dict[str, Any]] = []
     calibration_rows: list[dict[str, Any]] = []
@@ -539,8 +541,8 @@ def run_oof_error_analysis(
                 "de_xuat_thu_nghiem": (
                     f"Áp ràng buộc đơn điệu vật lý (monotone_constraints = +1 trên margins/gates) cho toàn bộ 4 họ GBDT "
                     f"(XGBoost max_bin=1024, LightGBM max_bin=1023, CatBoost border_count=512, HistGB max_bins=255), "
-                    f"và nén không gian tuyến tính về {lin_dims['r2_compact_phase_dim']} đặc trưng pha gọn (Compact Phase-Gate, "
-                    "loại đa cộng tuyến & không dùng SciPy BSpline pickle)."
+                    f"và nén không gian tuyến tính về {lin_dims['r2_compact_phase_dim']} đặc trưng pha gọn "
+                    "(LogisticRegression_CompactPhase, bỏ biến đổi Spline, loại đa cộng tuyến & không dùng SciPy BSpline pickle)."
                 ),
                 "trang_thai": "Thực thi ngay ở Vòng 2",
             },

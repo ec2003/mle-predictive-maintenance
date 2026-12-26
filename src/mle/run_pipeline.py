@@ -436,7 +436,7 @@ def cli_main() -> None:
         "--build-notebook",
         action=argparse.BooleanOptionalAction,
         default=False,
-        help="Rebuild and execute bai_tap_cuoi_khoa_Nhom01.ipynb.",
+        help="Rebuild and execute bai_tap_cuoi_khoa_Nhom02.ipynb.",
     )
     parser.add_argument("--pack-zip", type=str, default=None, help="Optional zip path to bundle outputs & saved models.")
     args = parser.parse_args()

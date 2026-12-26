@@ -1,4 +1,4 @@
-"""Programmatic generator and nbclient executor for the unified bai_tap_cuoi_khoa_Nhom01.ipynb."""
+"""Programmatic generator and nbclient executor for the unified bai_tap_cuoi_khoa_Nhom02.ipynb."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
 def create_submission_notebook(project_root: str | Path = ".", execute: bool = True) -> Path:
     """Construct (and optionally execute) the single unified Colab + Local submission Jupyter Notebook."""
     root = Path(project_root).resolve()
-    nb_path = root / "bai_tap_cuoi_khoa_Nhom01.ipynb"
+    nb_path = root / "bai_tap_cuoi_khoa_Nhom02.ipynb"
 
     cells = []
 
@@ -242,7 +242,7 @@ Trong `mle.features.CNCMechanicalFeatureTransformer`:
   * **HDF**: **Alternating 2D Box Coordinate Descent** tối ưu đồng thời góc vuông $(\\Delta T \\le a) \\land (\\text{rpm} \\le b)$ (khắc phục hoàn toàn sai số chọn nhánh con của cây độ sâu 2 tham lam).
   * **OSF**: **Pooled Linear Grade-Offset** (`overstrain - β · grade_ord ≥ t₀`) chọn tâm miền phẳng `β` trên log-likelihood (ổn định hoá hoàn toàn hạng `H` vốn rất ít mẫu dương).
   * Xuất đồng thời **hard step indicators** (`is_twf`, `is_pwf`, `is_hdf`, `is_osf`, `is_any_regime`, `active_regime_count`), **signed margins** và **smooth sigmoid gates**, cùng bản đồ ràng buộc đơn điệu vật lý (`+1` cho mọi biến biên/cổng pha) dành cho các mô hình GBDT!
-* **Bền vững phiên bản (Zero SciPy `BSpline` pickle crash)**: Sử dụng `PortablePiecewiseBasisTransformer` thuần NumPy cho Vòng 1 và không gian gọn `linear_phase_compact` cho Vòng 2 của `LogisticRegression_Spline`."""
+* **Bền vững phiên bản (Zero SciPy `BSpline` pickle crash)**: Sử dụng `PortablePiecewiseBasisTransformer` thuần NumPy cho Vòng 1 (`LogisticRegression_Spline`) và chuyển sang không gian gọn `linear_phase_compact` (**`LogisticRegression_CompactPhase`**, không dùng biến đổi Spline) cho Vòng 2."""
         )
     )
 
@@ -359,7 +359,7 @@ plt.show()"""
 ## Phần 4 — Xây dựng Đa Họ Mô hình, Phân tích Lỗi (OOF Error Analysis) & Vòng 2 Tối ưu F1
 
 ### 4.1. Vòng 1: 8 Mô hình thuộc 4 Họ Thuật toán (`RandomizedSearchCV` + `StratifiedKFold` tách Seed)
-8 mô hình thuộc 4 họ khác biệt: `LogisticRegression_Spline` (Linear), `RandomForest` & `ExtraTrees` (Bagging), `XGBoost` (`max_bin=1024`), `LightGBM` (`max_bin=1023`), `CatBoost` (`border_count=512`), `HistGradientBoosting` (GBDTs), và `TabularResNet_DNN` (PyTorch Residual MLP hỗ trợ GPU/CPU).
+8 mô hình thuộc 4 họ khác biệt: `LogisticRegression_Spline` (Linear — nâng cấp sang `LogisticRegression_CompactPhase` không dùng Spline ở Vòng 2), `RandomForest` & `ExtraTrees` (Bagging), `XGBoost` (`max_bin=1024`), `LightGBM` (`max_bin=1023`), `CatBoost` (`border_count=512`), `HistGradientBoosting` (GBDTs), và `TabularResNet_DNN` (PyTorch Residual MLP hỗ trợ GPU/CPU).
 Đánh giá OOF dùng phân hoạch ngoại đồng bộ (`SEED + 101`, tách khỏi `RandomizedSearchCV` `SEED`) và báo cáo **Aligned Nested-Threshold IW-OOF F1** để loại trừ hoàn toàn độ lạc quan giả của việc dò ngưỡng!"""
         )
     )
@@ -601,7 +601,7 @@ else:
 
 ### 5.1. Giải thích các Quyết định Kỹ thuật Cốt lõi
 1. **Causal Feature Pruning & Bộ học Ngưỡng Chuyển pha Nội Fold Nâng cấp**: Loại bỏ $T_{\\text{air}}, T_{\\text{proc}}$ thô (chỉ giữ $\\Delta T$) và biến nhiễu `ca_lam_viec`; học tự động 4 ngưỡng chuyển pha ngay trong `.fit(X_fold, y_fold)` bằng **Alternating 2D Box (HDF)** và **Pooled Linear Grade-Offset (OSF)**, xuất đồng thời hard step indicators, signed margins và smooth gates với **0% rò rỉ dữ liệu**.
-2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Gọn cho Tuyến tính**: Áp ràng buộc đơn điệu lên các biến biên/cổng pha cho toàn bộ 4 họ GBDT độ phân giải cao (`XGBoost`, `LightGBM`, `CatBoost`, `HistGradientBoosting`) nhằm triệt tiêu dao động phi đơn điệu sát biên, đồng thời thay `SplineTransformer` bằng `PortablePiecewiseBasisTransformer` thuần NumPy + không gian gọn `linear_phase_compact` cho `LogisticRegression_Spline` (vừa nâng F1, vừa chống lỗi unpickle SciPy giữa Colab và máy cục bộ).
+2. **Ràng buộc Đơn điệu Vật lý (`monotone_constraints = +1`) & Không gian Gọn cho Tuyến tính**: Áp ràng buộc đơn điệu lên các biến biên/cổng pha cho toàn bộ 4 họ GBDT độ phân giải cao (`XGBoost`, `LightGBM`, `CatBoost`, `HistGradientBoosting`) nhằm triệt tiêu dao động phi đơn điệu sát biên, đồng thời chuyển mô hình tuyến tính từ `LogisticRegression_Spline` (Vòng 1, `PortablePiecewiseBasisTransformer` thuần NumPy) sang **`LogisticRegression_CompactPhase`** (Vòng 2, không gian gọn `linear_phase_compact` 21 chiều, không dùng biến đổi Spline — vừa nâng F1, vừa chống lỗi unpickle SciPy giữa Colab và máy cục bộ).
 3. **Aligned-Fold `IW-NegBrier` Tuning, Tempered $w_{\\text{phys}}^{0.35}$ & Bootstrap-LCB Plateau Thresholding**: Đồng bộ một phân hoạch outer 5-fold duy nhất cho OOF, hiệu chỉnh xác suất có cổng Brier, dò ngưỡng Bootstrap-LCB Plateau (`LCB = mean - 0.5·std`, `plateau_tol = 1.5e-3`) kết hợp Lipton–Elkan Plug-in Expected F1 và tối ưu tổ hợp Ensemble theo chuẩn Proper Scoring (`IW-LogLoss + IW-Brier` kèm điều chuẩn phân tán nhẹ $L_2 = 1.5 \\times 10^{-3}$ giúp phân bổ trọng số cân bằng trên cả 4 họ mô hình).
 
 ### 5.2. Khuyến nghị Vận hành & Bảo trì Thực tiễn cho Dây chuyền B
@@ -646,7 +646,7 @@ else:
 
 
 def cli_main() -> None:
-    parser = argparse.ArgumentParser(description="Build and execute bai_tap_cuoi_khoa_Nhom01.ipynb.")
+    parser = argparse.ArgumentParser(description="Build and execute bai_tap_cuoi_khoa_Nhom02.ipynb.")
     parser.add_argument("--no-execute", action="store_true", help="Only write notebook JSON without executing cells.")
     args = parser.parse_args()
     out_nb = create_submission_notebook(".", execute=not args.no_execute)

@@ -24,7 +24,7 @@
     "loai_san_pham",
     "ca_lam_viec"
   ],
-  "champion_model_by_iw_oof_nested": "LogisticRegression_Spline",
+  "champion_model_by_iw_oof_nested": "LogisticRegression_CompactPhase",
   "shift_artifact": {
     "file": "shift_density_estimator.joblib",
     "size_kb": 1078.29,
@@ -162,7 +162,7 @@
       }
     },
     "round2": {
-      "LogisticRegression_Spline": {
+      "LogisticRegression_CompactPhase": {
         "file": "round2/LogisticRegression_Spline.joblib",
         "family": "Linear Model",
         "stage": "Round2_ShiftAdapted",

@@ -273,13 +273,19 @@ def run_shift_adaptation_ablation(
 
     for m_name in focus_models:
         spec = specs_by_name[m_name]
+        r2_name = spec.get("r2_name", m_name)
+        display_name = (
+            "LogisticRegression (Spline → CompactPhase)"
+            if m_name == "LogisticRegression_Spline"
+            else m_name
+        )
         for cfg in ablation_configs:
             key = cfg["key"]
             reused_art: TunedModelArtifact | None = None
             if key in ("cfg0", "cfg1") and r1_artifacts_by_name and m_name in r1_artifacts_by_name:
                 reused_art = r1_artifacts_by_name[m_name]
-            elif key == "cfg4" and r2_artifacts_by_name and m_name in r2_artifacts_by_name:
-                reused_art = r2_artifacts_by_name[m_name]
+            elif key == "cfg4" and r2_artifacts_by_name:
+                reused_art = r2_artifacts_by_name.get(r2_name) or r2_artifacts_by_name.get(m_name)
 
             if reused_art is not None:
                 oof_p = reused_art.oof_probs
@@ -330,7 +336,7 @@ def run_shift_adaptation_ablation(
             _, iw_nested = evaluate_nested_oof_threshold(y_arr, oof_p, sample_weight=w_phys, cv_splits=splits)
             rows.append(
                 {
-                    "model": m_name,
+                    "model": display_name,
                     "shift_config": cfg["config_name"],
                     "chosen_threshold": chosen_thr,
                     "iw_oof_roc_auc": iw_metrics["roc_auc"],
@@ -343,7 +349,7 @@ def run_shift_adaptation_ablation(
             )
             locked_payloads.append(
                 {
-                    "model": m_name,
+                    "model": display_name,
                     "shift_config": cfg["config_name"],
                     "threshold": chosen_thr,
                     "test_probs_unlabeled": test_p,
@@ -375,7 +381,8 @@ def run_round2_models_and_ensemble(
     cal_test_dict: dict[str, np.ndarray] = {}
 
     for spec in specs:
-        print(f"      -> [Round 2] Tuning {spec['name']} ({spec['family_group']})...")
+        r2_model_name = spec.get("r2_name", spec["name"])
+        print(f"      -> [Round 2] Tuning {r2_model_name} ({spec['family_group']})...")
         art = tune_and_cross_validate_model(
             spec=spec,
             X_train=X_train,
@@ -393,6 +400,7 @@ def run_round2_models_and_ensemble(
             oof_cv_splits=splits,
             stage="Round2_ShiftAdapted",
         )
+        art.name = r2_model_name
         cal_oof, cal_test, calibrator, cal_mode = select_best_calibrated_probabilities(
             y_arr,
             art.oof_probs,
@@ -447,7 +455,7 @@ def run_round2_models_and_ensemble(
     def _proper_simplex_loss(raw_u: np.ndarray, P_sub: np.ndarray, y_sub: np.ndarray, w_sub: np.ndarray) -> float:
         ex = np.exp(raw_u - np.max(raw_u))
         alpha = ex / np.sum(ex)
-        p_blend = np.clip(P_sub @ alpha, 1e-6, 1.0 - 1e-6)
+        p_blend = np.clip(P_sub @ alpha , 1e-6, 1.0 - 1e-6)
         w_bce = -float(np.average(y_sub * np.log(p_blend) + (1.0 - y_sub) * np.log(1.0 - p_blend), weights=w_sub))
         w_brier = float(np.average((y_sub - p_blend) ** 2, weights=w_sub))
         # Mild L2 dispersion regularizer prevents single-model collapse when IW-Brier ties within ~1e-4
